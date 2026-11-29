@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '3.37.2';
+const VERSION = '3.38.0';
 const APP_ID = 'psv';
 // Fonds de carte : Esri (monde entier) ou photos aériennes IGN (France, licence ouverte : hors-ligne et PDF autorisés)
 const BASEMAPS = {
@@ -391,7 +391,7 @@ function makeArrowMarker() {
     const v = Geo.toLocal(current.gateA, ll); if (Math.hypot(v.x, v.y) < 3) return;
     current.gateB = singleTip(current.gateA, Geo.bearingOf(v)); drawLight();
   }, () => { persist(); redraw(); });
-  m.on('click', ev => { if (gatesTapBusy()) return; L.DomEvent.stop(ev); openGatesSheet(); });
+  m.on('click', ev => { if (typeof Calib !== 'undefined' && Calib.isActive()) { L.DomEvent.stop(ev); Calib.onMapClick(ev); return; } /* v3.38.0 : toucher une porte pendant l'étalonnage = poser le point là */ if (gatesTapBusy()) return; L.DomEvent.stop(ev); openGatesSheet(); });
   return m;
 }
 // Appui long sur une porte : on ne déplace QUE cette porte (le cap et la longueur du couloir suivent).
@@ -407,7 +407,7 @@ function makeGateMarker(key) {
     drawLight();
   }, () => { vec = null; persist(); redraw(); },
   () => { vec = current.single && hasGates() ? Geo.toLocal(current.gateA, current.gateB) : null; });
-  m.on('click', ev => { if (gatesTapBusy()) return; L.DomEvent.stop(ev); openGatesSheet(); });
+  m.on('click', ev => { if (typeof Calib !== 'undefined' && Calib.isActive()) { L.DomEvent.stop(ev); Calib.onMapClick(ev); return; } /* v3.38.0 : toucher une porte pendant l'étalonnage = poser le point là */ if (gatesTapBusy()) return; L.DomEvent.stop(ev); openGatesSheet(); });
   return m;
 }
 // Appui long sur le trait blanc du couloir : on déplace tout le couloir (portes comprises), cap et longueur conservés.
@@ -1559,27 +1559,29 @@ Undo.init({ toast, ignore: [], state: () => ({ key: current.id || '', obj: curre
    de la dérive pendant le temps qui reste jusqu'aux portes (setup : abattée + rotation + recouvrement ; snap : recouvrement),
    comme les cercles des 5 m/s. Le snap reste dans l'axe : seule sa distance arrière est gardée. */
 function setManeuver(k, v) { current.params[k] = v; profile[k] = v; }
+/* v3.38.0 (Henri, 29 nov. 2026, après son premier étalonnage réel) : déroulé SIMPLE, sans aucune question au départ, toujours le même :
+   1) la porte d'entrée (là où il est passé ; calcul seulement, la porte de la zone ne bouge pas), 2) le point de setup, 3) le point de snap
+   (« Passer » possible), chacun en touchant la carte ou avec « 📡 Ma position » ; puis la fenêtre du vent avec les deux temps et le commentaire.
+   Le sens de poser (cap, virage) est trouvé tout seul : celui des deux sens de la zone pour lequel le setup est derrière la porte.
+   Avant (v3.31 à v3.37) : trois questions (setup / snap / les deux ; sens ; porte de la zone ou porte posée). */
+function calCfgFor(gate, S) {
+  const keep = current.show; current.show = 'AB'; const cs = configs(); current.show = keep;
+  if (cs.length < 2 || !S) return cs[0];
+  const along = c => { const { f } = Geo.basis(c.heading), q = Geo.toLocal(gate, S); return q.x * f.x + q.y * f.y; };
+  return cs.reduce((x, y) => (along(y) < along(x) ? y : x)); /* setup le plus en arrière de la porte, le long du cap du poser */
+}
 async function startCalib() {
   if (!hasGates()) { toast('Place d\'abord les portes (☰ Zones)'); return; }
-  const what = await Calib.choose('Étalonner ta manœuvre : que veux-tu poser sur la carte ?', [{ label: 'Le point de setup', value: 'S' }, { label: 'Le point de snap', value: 'R' }, { label: 'Les deux', value: 'SR' }]);
-  if (!what) return;
-  let cs = configs(); if (!cs.length) { current.show = 'AB'; cs = configs(); }
-  let c = cs[0];
-  if (cs.length > 1) { const k = await Calib.choose('Pour quel sens de poser ?', cs.map(x => ({ label: `${cfgName(x)} (cap ${hdg(x.heading)})`, value: x.key }))); if (!k) return; c = cs.find(x => x.key === k); }
-  /* v3.31.1 (Henri) : option inverse — on pose d'abord le setup (et / ou le snap) là où il a eu lieu, puis la porte correspondante,
-     seulement pour le calcul : la porte de la zone ne bouge pas. Même sens de poser (cap et virage) que le sens choisi. */
-  const ref = await Calib.choose('Porte de référence pour le calcul ?', [{ label: 'La porte de la zone', value: 'Z' }, { label: 'Je pose la porte (calcul seulement)', value: 'P' }]);
-  if (!ref) return;
   closeSheet(); placing = null; setBanner(null);
-  const steps = [];
-  if (what.includes('S')) steps.push({ label: `Touche la carte à l'endroit de ton point de setup (${cfgName(c)}).`, color: CFG_COLORS.setup });
-  if (what.includes('R')) steps.push({ label: `Touche la carte à l'endroit de ton point de snap (${cfgName(c)}).`, color: CFG_COLORS.rec });
-  if (ref === 'P') steps.push({ label: `Touche la carte à l'endroit de la porte d'entrée correspondante (calcul seulement), ou prends ta position.`, color: '#ff8c00', gps: true });
-  const sw = Wind && Wind.surface ? Wind.surface() : null, gateOf = pts => ref === 'P' ? pts[pts.length - 1] : c.gate;
-  Calib.start({ map, steps, anchor: pts => gateOf(pts || []), anchorName: ref === 'P' ? 'la porte posée' : 'la porte d\'entrée', decl: () => declHere(), title: 'Vent pendant ce saut',
-    wind: { dir: sw ? sw.dir : c.heading, spd: sw ? sw.spd : 0 },
+  const steps = [
+    { label: 'Étalonnage 1/3 : touche la carte à l\'endroit de la porte d\'entrée, ou prends ta position.', color: '#ff8c00', gps: true },
+    { label: 'Étalonnage 2/3 : touche la carte à l\'endroit de ton point de setup, ou prends ta position.', color: CFG_COLORS.setup, gps: true },
+    { label: 'Étalonnage 3/3 : touche la carte à l\'endroit de ton point de snap, ou prends ta position.', color: CFG_COLORS.rec, gps: true, skip: '⏭ Pas de snap' }];
+  const sw = Wind && Wind.surface ? Wind.surface() : null, c0 = calCfgFor(current.gateA, null);
+  Calib.start({ map, steps, anchor: pts => (pts && pts[0]) || c0.gate, anchorName: 'la porte posée', decl: () => declHere(), title: 'Vent pendant ce saut',
+    wind: { dir: sw ? sw.dir : c0.heading, spd: sw ? sw.spd : 0 },
     extra: [{ id: 't1', label: 'Abattée + rotation', unit: 's', value: +current.params.t1 || 0 }, { id: 't2', label: 'Recouvrement', unit: 's', value: +current.params.t2 || 0 }, { id: 'note', label: 'Commentaire', text: true, placeholder: 'facultatif' }],
-    onOk: r => recordCalib(c, what, r, gateOf(r.pts)) });
+    onOk: r => { const [G, S, R] = r.pts, c = calCfgFor(G, S); recordCalib(c, 'S' + (R ? 'R' : ''), Object.assign({}, r, { pts: [S].concat(R ? [R] : []) }), G); } });
 }
 /* v3.32.0 (Henri) : historique des sauts d'étalonnage. Valider un étalonnage ENREGISTRE le saut (il ne change plus la manœuvre) ;
    chaque saut garde ses points BRUTS dans le repère du couloir (le long de l'axe / à droite de l'axe, par rapport à la porte), le vent
