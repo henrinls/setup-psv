@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '3.38.0';
+const VERSION = '3.39.0';
 const APP_ID = 'psv';
 // Fonds de carte : Esri (monde entier) ou photos aériennes IGN (France, licence ouverte : hors-ligne et PDF autorisés)
 const BASEMAPS = {
@@ -1600,16 +1600,46 @@ function calScroll() { const li = document.querySelector('#calHist li.sel'), sh 
   const r = li.getBoundingClientRect(), b = sh.getBoundingClientRect(), tabs = sh.querySelector('.tabs'), top = b.top + (tabs ? tabs.offsetHeight : 50) + 70; /* sous les onglets et le titre collé */
   if (r.top < top || r.bottom > b.bottom - 10) sh.scrollTop += r.top - top - Math.max(0, (b.bottom - top - r.height) / 3); }
 const saveHist = () => store.set('psv.calibHist', calHist);
-function recordCalib(c, what, r, gate) {
+function recordCalib(c, what, r, gate, old) {
   gate = gate || c.gate;
   const { f, r: rr } = Geo.basis(c.heading), ax = ll => { const q = Geo.toLocal(gate, ll); return { a: q.x * f.x + q.y * f.y, l: q.x * rr.x + q.y * rr.y }; };
-  let i = 0; const e = { id: 'c' + Date.now().toString(36), t: Date.now(), zone: current.name || '', cfg: cfgName(c), turn: c.turn, wrel: ((r.dir - c.heading) % 360 + 360) % 360, spd: r.spd,
-    t1: r.extra && isFinite(r.extra.t1) ? r.extra.t1 : +current.params.t1 || 0, t2: r.extra && isFinite(r.extra.t2) ? r.extra.t2 : +current.params.t2 || 0, on: true, note: r.extra && r.extra.note ? r.extra.note : '' }; /* note : commentaire libre (v3.33.0) */
+  let i = 0; const e = { id: old ? old.id : 'c' + Date.now().toString(36), t: old ? old.t : Date.now(), zone: old ? old.zone : current.name || '', zid: old ? old.zid : current.id, hd: c.heading, cfg: cfgName(c), turn: c.turn, wrel: ((r.dir - c.heading) % 360 + 360) % 360, spd: r.spd,
+    t1: r.extra && isFinite(r.extra.t1) ? r.extra.t1 : +current.params.t1 || 0, t2: r.extra && isFinite(r.extra.t2) ? r.extra.t2 : +current.params.t2 || 0, on: old ? old.on : true, note: r.extra && r.extra.note ? r.extra.note : '' }; /* note : commentaire libre (v3.33.0) */
+  e.G = { lat: gate.lat, lng: gate.lng }; /* v3.39.0 : porte posée gardée en coordonnées, pour pouvoir rouvrir le saut sur la carte (✏️) */
   if (what.includes('S')) e.S = ax(r.pts[i++]);
   if (what.includes('R')) e.R = ax(r.pts[i++]);
-  calHist.unshift(e); saveHist(); renderHist(); redraw();
+  if (old) { const k = calHist.findIndex(x => x.id === old.id); if (k >= 0) calHist[k] = e; else calHist.unshift(e); } else calHist.unshift(e);
+  saveHist(); renderHist(); redraw();
   const z = calZero(e);
-  toast(`Saut enregistré (Manœuvre › Historique d'étalonnage)${z.S ? ` : setup ${z.S.back} m / ${z.S.side} m` : ''}${z.R ? `${z.S ? ',' : ' :'} snap ${z.R.back} m` : ''}`);
+  toast(`Saut ${old ? 'modifié' : 'enregistré'} (Manœuvre › Historique d'étalonnage)${z.S ? ` : setup ${z.S.back} m / ${z.S.side} m` : ''}${z.R ? `${z.S ? ',' : ' :'} snap ${z.R.back} m` : ''}`);
+}
+/* v3.39.0 (Henri, 29/11) : ✏️ d'un saut de l'historique → l'étalonnage se rouvre directement sur la fenêtre du vent, avec ses points posés sur la
+   carte (porte, setup, snap : appui long pour les déplacer), son vent, ses deux temps et son commentaire ; Valider remplace le saut (même place,
+   même case cochée). Points sur la carte : la porte posée est gardée en coordonnées depuis la v3.39.0 (e.G) ; pour un saut plus ancien, elle est
+   reprise à la porte du même sens de la zone ouverte (il faut alors avoir ouvert la zone du saut). Sens de poser : recalculé si le saut est de la
+   zone ouverte, sinon gardé. Un saut enregistré sans snap se rouvre sans snap (pas de pose possible en modification). */
+function calEdit(id) {
+  const e = calHist.find(x => x.id === id); if (!e) return;
+  let hd = e.hd, G = e.G, c = null;
+  if (!G || hd == null) {
+    if (!hasGates() || (e.zone && e.zone !== (current.name || ''))) { toast(`Ouvre d'abord la zone « ${e.zone || '?'} » pour modifier ce saut`); return; }
+    const keep = current.show; current.show = 'AB'; const cs = configs(); current.show = keep;
+    c = cs.find(x => cfgName(x) === e.cfg || (typeof cfgOld === 'function' && cfgName(x) === cfgOld(e.cfg))) || cs.find(x => x.turn === e.turn) || cs[0];
+    if (!c) { toast('Impossible de retrouver la porte de ce saut'); return; }
+    G = G || c.gate; hd = hd != null ? hd : c.heading;
+  }
+  const { f, r: rr } = Geo.basis(hd), back = p => p ? Geo.fromLocal(G, { x: p.a * f.x + p.l * rr.x, y: p.a * f.y + p.l * rr.y }) : null;
+  const pts = [{ lat: G.lat, lng: G.lng }, back(e.S), back(e.R)];
+  closeSheet(); placing = null; setBanner(null);
+  try { map.fitBounds(L.latLngBounds(pts.filter(Boolean).map(LL)).pad(0.6), { maxZoom: 18 }); } catch (er) {}
+  const steps = [{ label: 'porte', color: '#ff8c00' }, { label: 'setup', color: CFG_COLORS.setup }, { label: 'snap', color: CFG_COLORS.rec }];
+  const same = e.zid ? e.zid === current.id : (e.zone || '') === (current.name || '');
+  Calib.start({ map, steps, init: pts, anchor: p => (p && p[0]) || G, anchorName: 'la porte posée', decl: () => declHere(), title: 'Modifier ce saut',
+    wind: { dir: (hd + (+e.wrel || 0)) % 360, spd: +e.spd || 0 },
+    extra: [{ id: 't1', label: 'Abattée + rotation', unit: 's', value: +e.t1 || 0 }, { id: 't2', label: 'Recouvrement', unit: 's', value: +e.t2 || 0 }, { id: 'note', label: 'Commentaire', text: true, placeholder: 'facultatif', value: e.note || '' }],
+    onOk: r => { const [G2, S, R] = r.pts; let cc = same && hasGates() ? calCfgFor(G2, S) : null; if (!cc) cc = { heading: hd, turn: e.turn, gate: G2 };
+      const name = cc.key ? cfgName(cc) : e.cfg; const old = Object.assign({}, e); recordCalib(Object.assign({}, cc, { name }), (S ? 'S' : '') + (R ? 'R' : ''), Object.assign({}, r, { pts: [S, R].filter(Boolean) }), G2, old);
+      if (!cc.key) { const k = calHist.find(x => x.id === e.id); if (k) { k.cfg = e.cfg; saveHist(); renderHist(); } } } });
 }
 /* saut ramené au vent nul, en valeurs de manœuvre : { S: { back, side }, R: { back } } */
 function calZero(e) {
@@ -1635,7 +1665,7 @@ function renderHist() {
   ul.querySelectorAll('[data-sel]').forEach(b => b.addEventListener('click', () => calSelect(b.dataset.sel))); /* v3.34.0 : toucher une ligne = la sélectionner, re-toucher = désélectionner */
   ul.querySelectorAll('[data-on]').forEach(b => b.addEventListener('change', () => { const e = calHist.find(x => x.id === b.dataset.on); if (e) { e.on = b.checked; saveHist(); renderAvg(); redraw(); } }));
   ul.querySelectorAll('[data-apply]').forEach(b => b.addEventListener('click', () => { const e = calHist.find(x => x.id === b.dataset.apply); if (e) applyCalibValues(calZero(e), { t1: e.t1, t2: e.t2 }, 'ce saut'); }));
-  ul.querySelectorAll('[data-note]').forEach(b => b.addEventListener('click', async () => { const e = calHist.find(x => x.id === b.dataset.note); if (!e) return; const t = await ask('Commentaire de ce saut :', e.note || ''); if (t === null) return; e.note = String(t).trim(); saveHist(); renderHist(); })); /* v3.33.0 (Henri) : commentaire libre */
+  ul.querySelectorAll('[data-note]').forEach(b => b.addEventListener('click', () => calEdit(b.dataset.note))); /* v3.39.0 (Henri) : ✏️ = tout modifier (points sur la carte, vent, temps, commentaire), plus seulement le commentaire */
   ul.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', async () => { if (!(await ask('Supprimer ce saut de l\'historique ?'))) return; calHist = calHist.filter(x => x.id !== b.dataset.del); if (calSel === b.dataset.del) calSel = null; saveHist(); renderHist(); redraw(); }));
   renderAvg();
 }
