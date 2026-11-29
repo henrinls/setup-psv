@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '3.39.1';
+const VERSION = '3.39.2';
 const APP_ID = 'psv';
 // Fonds de carte : Esri (monde entier) ou photos aériennes IGN (France, licence ouverte : hors-ligne et PDF autorisés)
 const BASEMAPS = {
@@ -1576,7 +1576,7 @@ async function startCalib() {
   const steps = [
     { label: 'Étalonnage 1/3 : touche la carte à l\'endroit de la porte d\'entrée, ou prends ta position.', color: '#ff8c00', gps: true },
     { label: 'Étalonnage 2/3 : touche la carte à l\'endroit de ton point de setup, ou prends ta position.', color: CFG_COLORS.setup, gps: true },
-    { label: 'Étalonnage 3/3 : touche la carte à l\'endroit de ton point de snap, ou prends ta position.', color: CFG_COLORS.rec, gps: true, skip: '⏭ Pas de snap' }];
+    { label: 'Étalonnage 3/3 : touche la carte à l\'endroit de ton point de snap, ou prends ta position.', color: CFG_COLORS.rec, gps: true, skip: '⏭ Pas de snap', add: '＋ Poser le snap', addLabel: 'Touche la carte à l\'endroit de ton point de snap, ou prends ta position.' }];
   const sw = Wind && Wind.surface ? Wind.surface() : null, c0 = calCfgFor(current.gateA, null);
   Calib.start({ map, steps, anchor: pts => (pts && pts[0]) || c0.gate, anchorName: 'la porte posée', decl: () => declHere(), title: 'Vent pendant ce saut',
     wind: { dir: sw ? sw.dir : c0.heading, spd: sw ? sw.spd : 0 },
@@ -1617,7 +1617,7 @@ function recordCalib(c, what, r, gate, old) {
    carte (porte, setup, snap : appui long pour les déplacer), son vent, ses deux temps et son commentaire ; Valider remplace le saut (même place,
    même case cochée). Points sur la carte : la porte posée est gardée en coordonnées depuis la v3.39.0 (e.G) ; pour un saut plus ancien, elle est
    reprise à la porte du même sens de la zone ouverte (il faut alors avoir ouvert la zone du saut). Sens de poser : recalculé si le saut est de la
-   zone ouverte, sinon gardé. Un saut enregistré sans snap se rouvre sans snap (pas de pose possible en modification). */
+   zone ouverte, sinon gardé. Un saut sans snap : bouton « ＋ Poser le snap » dans la fenêtre (v3.39.2, Henri). */
 function calEdit(id) {
   const e = calHist.find(x => x.id === id); if (!e) return;
   let hd = e.hd, G = e.G, c = null;
@@ -1632,7 +1632,7 @@ function calEdit(id) {
   const pts = [{ lat: G.lat, lng: G.lng }, back(e.S), back(e.R)];
   closeSheet(); placing = null; setBanner(null);
   try { map.fitBounds(L.latLngBounds(pts.filter(Boolean).map(LL)).pad(0.6), { maxZoom: 18 }); } catch (er) {}
-  const steps = [{ label: 'porte', color: '#ff8c00' }, { label: 'setup', color: CFG_COLORS.setup }, { label: 'snap', color: CFG_COLORS.rec }];
+  const steps = [{ label: 'porte', color: '#ff8c00' }, { label: 'setup', color: CFG_COLORS.setup }, { label: 'snap', color: CFG_COLORS.rec, gps: true, add: '＋ Poser le snap', addLabel: 'Touche la carte à l\'endroit de ton point de snap, ou prends ta position.' }];
   const same = e.zid ? e.zid === current.id : (e.zone || '') === (current.name || '');
   Calib.start({ map, steps, init: pts, anchor: p => (p && p[0]) || G, anchorName: 'la porte posée', decl: () => declHere(), title: 'Modifier ce saut',
     wind: { dir: (hd + (+e.wrel || 0)) % 360, spd: +e.spd || 0 },
