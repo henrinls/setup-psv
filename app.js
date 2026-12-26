@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '3.41.2';
+const VERSION = '3.41.3';
 const APP_ID = 'psv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, 09/12/2026) — BASEMAPS, liste des fonds, superposition, photos géoréférencées, fonds importés (bgfiles.js)
 const TILE_CACHE = 'psv-tiles-v2';
@@ -187,6 +187,10 @@ function arrowAt(from, to, frac, size) {
   return [LL(a(-1)), LL(Geo.fromLocal(from, m)), LL(a(1))];
 }
 
+/* v3.41.3 : le bandeau jaune sert aussi à d'autres modes (point des vents, photo géoréférencée, étalonnage), qui n'utilisent pas placing.
+   Le redessin (zoom compris) n'efface ou ne remplace que les consignes de l'appli elle-même (bannerOwn), jamais celles de ces modes. */
+var bannerOwn = false;
+function bannerHeld() { return (typeof WindPick !== 'undefined' && WindPick.isActive()) || (!bannerOwn && !$('banner').classList.contains('hidden')); }
 function draw() {
   fig.clearLayers(); grads.clearLayers();
   if ((typeof Photo !== 'undefined')) Photo.sync();
@@ -194,14 +198,15 @@ function draw() {
   try { drawCalCloud(); } catch (e) {} /* v3.32.0 */
   if (!hasGates()) {
     if (!placing && current.gateA) placing = current.single ? 'SD' : 'B'; // il manque la 2e porte, ou la direction de la porte unique
-    if (placing) placeBanner();
-    else if (current.id) { setBanner('Il manque les portes.'); bannerBtns([{ t: '▶ Reprendre la mise en place', fn: () => { stopMeasure(); closeSheet(); placing = 'C'; syncPlaceBtn(); placeBanner(); } }]); } /* v3.35.0 : action directe */
-    else setBanner('Pour commencer : ☰ → ＋ Nouvelle zone.');
+    if (bannerHeld()) { /* consigne d'un autre mode : on n'y touche pas */ }
+    else if (placing) placeBanner();
+    else if (current.id) { setBanner('Il manque les portes.', true); bannerBtns([{ t: '▶ Reprendre la mise en place', fn: () => { stopMeasure(); closeSheet(); placing = 'C'; syncPlaceBtn(); placeBanner(); } }]); } /* v3.35.0 : action directe */
+    else setBanner('Pour commencer : ☰ → ＋ Nouvelle zone.', true);
     syncPlaceBtn();
     if (current.gateA) placeGateMarkers();
     return;
   }
-  if (!placing) setBanner(null);
+  if (!placing && !bannerHeld()) setBanner(null);
   syncPlaceBtn();
   const p = current.params;
 
@@ -578,7 +583,7 @@ function updateAxisInfo() {
 // Élément absent (ex. page en cache d'une version plus ancienne) : on renvoie un élément fantôme
 // plutôt que de planter toute l'appli.
 function $(id) { return document.getElementById(id) || document.createElement('div'); }
-function setBanner(t) { const b = $('banner'); if (!t) b.classList.add('hidden'); else { b.textContent = t; b.classList.remove('hidden', 'hasx'); addPlaceCancel(); } }
+function setBanner(t, own) { const b = $('banner'); bannerOwn = !!(t && own); if (!t) b.classList.add('hidden'); else { b.textContent = t; b.classList.remove('hidden', 'hasx'); addPlaceCancel(); } }
 // Pendant un placement (toucher la carte), bouton « ✕ Annuler » dans le bandeau (21 nov. 2026, demande d'Henri)
 function addPlaceCancel() {
   let p = null; try { p = placing; } catch (e) { return; } // placing pas encore déclaré au tout début
@@ -721,8 +726,8 @@ function showIntoWind() {
   if (Wind && Wind.surface && Wind.surface()) go(); else if (Wind && Wind.ensure) Promise.resolve(Wind.ensure(false)).then(go, () => {});
 }
 function placeBanner() {
-  if (placing === 'C') { setBanner('Couloir à deux portes ou porte unique ?'); bannerBtns([{ t: 'Couloir à 2 portes', fn: () => { placing = 'A'; syncPlaceBtn(); placeBanner(); } }, { t: 'Porte unique', fn: () => { placing = 'S'; syncPlaceBtn(); placeBanner(); } }]); return; }
-  setBanner(!placing ? null : placing === 'S' ? 'Touche la carte pour placer la porte unique.' : placing === 'SD' ? 'Touche la carte dans la direction du poser (n\'importe quelle distance).' : `Touche la carte pour placer la porte ${placing === 'A' ? 1 : 2}.`);
+  if (placing === 'C') { setBanner('Couloir à deux portes ou porte unique ?', true); bannerBtns([{ t: 'Couloir à 2 portes', fn: () => { placing = 'A'; syncPlaceBtn(); placeBanner(); } }, { t: 'Porte unique', fn: () => { placing = 'S'; syncPlaceBtn(); placeBanner(); } }]); return; }
+  setBanner(!placing ? null : placing === 'S' ? 'Touche la carte pour placer la porte unique.' : placing === 'SD' ? 'Touche la carte dans la direction du poser (n\'importe quelle distance).' : `Touche la carte pour placer la porte ${placing === 'A' ? 1 : 2}.`, true);
 }
 ['A', 'B', 'S'].forEach(k => $('btnPlace' + k).addEventListener('click', () => {
   if (placing === k) { placing = null; placeBanner(); syncPlaceBtn(); return; } // 2e appui : annule
