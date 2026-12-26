@@ -27,7 +27,7 @@ Dans le code : `current` = zone ouverte, `gateA` / `gateB` = portes 1 et 2, `rec
 ## Publier une version
 1. Numéro : 3e chiffre = correction ; 2e = nouvelle fonction ou ergonomie visible ; 1er = refonte.
 2. Changer `VERSION` (app.js), `APP_CACHE` (sw.js) et tous les `?v=` (index.html, 21 lignes). Avec A = ancien et N = nouveau numéro :
-   `A=3.41.3 N=X.Y.Z; perl -pi -e "s/(\?v=|'|psv-app-v)\Q$A\E/\${1}$N/g" index.html sw.js app.js; grep -c "?v=$N" index.html`
+   `A=3.41.4 N=X.Y.Z; perl -pi -e "s/(\?v=|'|psv-app-v)\Q$A\E/\${1}$N/g" index.html sw.js app.js; grep -c "?v=$N" index.html`
 3. Nouveau fichier JS : dans index.html (avec `?v=`) **et** dans `APP_FILES` de sw.js.
 4. `node --check` sur chaque JS modifié.
 5. Essai dans un navigateur sans écran (Playwright), format téléphone, service worker bloqué : comparer avant / après et relever les erreurs JS. Pas de banc d'essai dans ce dépôt.
@@ -50,7 +50,7 @@ Fichier commun modifié : donner à Henri le texte exact à coller dans les sess
 - **Point de setup**, **point de snap** (jamais « point de recouvrement »), **étape de base** (jamais « branche d'approche »).
 - Temps : « abattée + rotation » (`t1`), puis « recouvrement, du snap aux portes » (`t2`).
 - Onglets **Manœuvre** et **Zones**. « Couloir à 2 portes » ou « Porte unique » ; portes 1 et 2.
-- Un sens de poser = point cardinal en entier, puis G ou D : « Ouest · G » (`cfgLabel`). Jamais A ou B à l'écran.
+- Un sens de poser = point cardinal en entier, puis G ou D : « Ouest · G » (`cfgLabel`). Point cardinal toujours en entier à l'écran (`cardFull`, jamais `cardOf`). Jamais A ou B à l'écran.
 - Tous les caps affichés ou saisis sont magnétiques, notés « ° M » (`hdg`, `magOf`).
 - « Saut » = une ligne de l'historique d'étalonnage.
 

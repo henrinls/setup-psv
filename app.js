@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '3.41.3';
+const VERSION = '3.41.4';
 const APP_ID = 'psv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, 09/12/2026) — BASEMAPS, liste des fonds, superposition, photos géoréférencées, fonds importés (bgfiles.js)
 const TILE_CACHE = 'psv-tiles-v2';
@@ -333,7 +333,7 @@ function rotateGateIcons() {
     svg.innerHTML = gateSvg((hasGates() ? headingOf(k) : 0) + b);
   });
 }
-function gateLabel(key) { return showLabels() && hasGates() ? `Portes ${cardOf(headingOf(key))}` : ''; }
+function gateLabel(key) { return showLabels() && hasGates() ? `Portes ${cardFull(headingOf(key))}` : ''; }
 // Glisser une porte ou le rond du milieu déplace TOUT le couloir : cap et longueur conservés.
 // (Pour changer une seule porte : boutons « Porte 1 / Porte 2 » de l'onglet Portes.)
 let corrVec = null, markerMid = null;
@@ -569,7 +569,7 @@ function updateLegend() {
 }
 function updateAxisInfo() {
   $('axisInfo').textContent = !hasGates() ? 'Portes pas encore placées.'
-    : current.single ? `Porte unique · axe de poser ${hdg(axisHeading())} (${cardOf(axisHeading())}). Pour changer le cap : appui long sur la flèche et tourne, ou saisis-le ci-dessous.`
+    : current.single ? `Porte unique · axe de poser ${hdg(axisHeading())} (${cardFull(axisHeading())}). Pour changer le cap : appui long sur la flèche et tourne, ou saisis-le ci-dessous.`
     : `Axes de poser : ${hdg(axisHeading())} et ${hdg((axisHeading() + 180) % 360)} · couloir ${Math.round(corridorLength())} m`;
   $('lenRow').classList.toggle('hidden', !!current.single);
   $('capLabel').textContent = current.single ? 'Cap du poser (° magnétiques)' : 'Cap 1re → 2e porte (° magnétiques)';
@@ -697,9 +697,9 @@ function syncPlaceBtn() {
   $('btnPlaceA').classList.toggle('on', placing === 'A' || (two && hasGates() && !placing));
   $('btnPlaceB').classList.toggle('on', placing === 'B' || (two && hasGates() && !placing));
   $('btnPlaceS').classList.toggle('on', placing === 'S' || placing === 'SD' || (!two && hasGates() && !placing));
-  const lab = k => two && hasGates() ? `📍 Porte ${k === 'A' ? 1 : 2} (${cardOf(headingOf(k))})` : `📍 Porte ${k === 'A' ? 1 : 2}`;
+  const lab = k => two && hasGates() ? `📍 Porte ${k === 'A' ? 1 : 2} (${cardFull(headingOf(k))})` : `📍 Porte ${k === 'A' ? 1 : 2}`;
   $('btnPlaceA').textContent = lab('A'); $('btnPlaceB').textContent = lab('B');
-  $('btnPlaceS').textContent = !two && hasGates() ? `📍 Porte unique (${cardOf(axisHeading())})` : '📍 Porte unique';
+  $('btnPlaceS').textContent = !two && hasGates() ? `📍 Porte unique (${cardFull(axisHeading())})` : '📍 Porte unique';
   $('placeHint').textContent = two
     ? 'Touche un bouton puis la carte pour (re)placer cette porte. Appui long sur une porte pour déplacer cette porte seule ; appui long sur le trait blanc entre les portes pour déplacer tout le couloir (cap et longueur conservés).'
     : 'Porte unique : un seul axe de poser. Appui long sur la porte pour la déplacer, sur la flèche pour tourner le cap. « Porte 1 » ou « Porte 2 » repasse en couloir à deux portes.';
@@ -820,7 +820,7 @@ map.on('click', e => {
     if (Math.hypot(v.x, v.y) < 1) return;
     current.gateB = singleTip(current.gateA, Geo.bearingOf(v));
     placing = null; placeBanner(); resetGateMarkers(); syncPlaceBtn(); persist(); redraw(); fitFigure();
-    toast(`Axe de poser ${hdg(axisHeading())} (${cardOf(axisHeading())}). Appui long sur la flèche pour l'ajuster.`);
+    toast(`Axe de poser ${hdg(axisHeading())} (${cardFull(axisHeading())}). Appui long sur la flèche pour l'ajuster.`);
     return;
   }
   const chain = !(current.gateA && current.gateB); // couloir en cours de pose (et non une porte reposée)
@@ -1633,7 +1633,7 @@ function renderHist() {
   if (!calHist.length) { ul.innerHTML = '<li class="mut">Aucun saut d\'étalonnage pour l\'instant.</li>'; $('calAvg').textContent = ''; $('calApplyAvg').disabled = true; return; }
   ul.innerHTML = calHist.map(e => { const z = calZero(e), d = new Date(e.t), dd = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}h${String(d.getMinutes()).padStart(2, '0')}`;
     return `<li class="calRow${calSel === e.id ? ' sel' : ''}"><label><input type="checkbox" data-on="${e.id}"${e.on ? ' checked' : ''}></label><span class="calTxt" data-sel="${e.id}" title="Toucher pour mettre ce saut en évidence">${dd} · ${esc(e.zone)} · ${esc(cfgOld(e.cfg))} · vent ${f1(e.spd)} m/s · ${f1(e.t1)} + ${f1(e.t2)} s<br><b>${z.S ? `setup ${z.S.back} m arrière / ${z.S.side} m latéral` : ''}${z.S && z.R ? ' · ' : ''}${z.R ? `snap ${z.R.back} m` : ''}</b>${e.note ? `<br><i class="calNote">${esc(e.note)}</i>` : ''}</span>
-      <span class="calBtns"><button data-apply="${e.id}" title="Appliquer ce saut seul à la manœuvre">Appliquer</button><button data-note="${e.id}" title="Commentaire">✏️</button><button data-del="${e.id}" title="Supprimer">🗑</button></span></li>`; }).join('');
+      <span class="calBtns"><button data-apply="${e.id}" title="Appliquer ce saut seul à la manœuvre">Appliquer</button><button data-note="${e.id}" title="Modifier ce saut">✏️</button><button data-del="${e.id}" title="Supprimer">🗑</button></span></li>`; }).join('');
   ul.querySelectorAll('[data-sel]').forEach(b => b.addEventListener('click', () => calSelect(b.dataset.sel))); /* v3.34.0 : toucher une ligne = la sélectionner, re-toucher = désélectionner */
   ul.querySelectorAll('[data-on]').forEach(b => b.addEventListener('change', () => { const e = calHist.find(x => x.id === b.dataset.on); if (e) { e.on = b.checked; saveHist(); renderAvg(); redraw(); } }));
   ul.querySelectorAll('[data-apply]').forEach(b => b.addEventListener('click', () => { const e = calHist.find(x => x.id === b.dataset.apply); if (e) applyCalibValues(calZero(e), { t1: e.t1, t2: e.t2 }, 'ce saut'); }));

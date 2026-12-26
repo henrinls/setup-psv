@@ -9,10 +9,10 @@
 <meta name="apple-mobile-web-app-title" content="Setup PSV">
 <meta name="theme-color" content="#111111">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-192.png?v=3.41.3">
+<link rel="apple-touch-icon" href="icon-192.png?v=3.41.4">
 <title>Setup pilotage sous voile</title>
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="style.css?v=3.41.3">
+<link rel="stylesheet" href="style.css?v=3.41.4">
 </head>
 <body>
 <div id="map"></div>
@@ -166,7 +166,7 @@
       <div><label>Déport latéral (m)</label><input id="p_setupSide" inputmode="decimal"></div>
       <div><label>Hauteur de setup (m)</label><input id="p_setupHeight" inputmode="decimal"></div>
     </div>
-    <p class="hint">Le déport latéral se met du côté du virage (valeur négative = côté opposé). La hauteur est un aide-mémoire, sans effet sur la carte.</p>
+    <p class="hint">Le déport latéral se met du côté du virage à 450°, du côté opposé à 270° (valeur négative = l'autre côté). La hauteur est un aide-mémoire, sans effet sur la carte.</p>
 
     <h3>Point de snap (vent nul)</h3>
     <div class="grid2">
@@ -180,7 +180,7 @@
       <div><label>Hauteur du point d'entrée (m)</label><input id="p_legHeight" inputmode="decimal"></div>
     </div>
     <p class="hint" id="legInfo"></p>
-    <p class="hint">Perpendiculaire à l'axe de poser, venant de l'extérieur et dirigée vers l'axe ; elle finit au point de setup. Longueur tracée = durée × vitesse. La hauteur du point d'entrée est un aide-mémoire, sans effet sur la carte.</p>
+    <p class="hint">Sa direction dépend de l'angle du virage : à 450° ou 270°, perpendiculaire à l'axe de poser et dirigée vers lui. Elle finit au point de setup. Longueur tracée = durée × vitesse. La hauteur du point d'entrée est un aide-mémoire, sans effet sur la carte.</p>
 
     <h3>Fond de carte</h3>
     <div class="grid2"><div><label>Fond Internet autour d'un fond qui ne couvre pas tout (fond importé, photo)</label><select id="p_bgUnder"><option value="esri">Satellite Esri</option><option value="ign">Photos IGN</option><option value="topo">Carte topo</option></select></div><div></div></div>
@@ -230,24 +230,24 @@
 
 <div id="toast" class="hidden"></div>
 
-<script src="vendor/leaflet.js?v=3.41.3"></script>
-<script src="vendor/leaflet-rotate.js?v=3.41.3"></script>
-<script src="geo.js?v=3.41.3"></script>
-<script src="undo.js?v=3.41.3"></script>
-<script src="calib.js?v=3.41.3"></script>
-<script src="barb.js?v=3.41.3"></script>
-<script src="wmm.js?v=3.41.3"></script>
-<script src="clubs.js?v=3.41.3"></script>
-<script src="wind.js?v=3.41.3"></script>
-<script src="windpick.js?v=3.41.3"></script>
-<script src="pdfview.js?v=3.41.3"></script>
-<script src="lpmove.js?v=3.41.3"></script>
-<script src="terrain.js?v=3.41.3"></script>
-<script src="tiles.js?v=3.41.3"></script>
-<script src="bgfiles.js?v=3.41.3"></script>
-<script src="fonds.js?v=3.41.3"></script>
-<script src="app.js?v=3.41.3"></script>
-<script src="mypos.js?v=3.41.3"></script>
-<script src="showmenu.js?v=3.41.3"></script>
+<script src="vendor/leaflet.js?v=3.41.4"></script>
+<script src="vendor/leaflet-rotate.js?v=3.41.4"></script>
+<script src="geo.js?v=3.41.4"></script>
+<script src="undo.js?v=3.41.4"></script>
+<script src="calib.js?v=3.41.4"></script>
+<script src="barb.js?v=3.41.4"></script>
+<script src="wmm.js?v=3.41.4"></script>
+<script src="clubs.js?v=3.41.4"></script>
+<script src="wind.js?v=3.41.4"></script>
+<script src="windpick.js?v=3.41.4"></script>
+<script src="pdfview.js?v=3.41.4"></script>
+<script src="lpmove.js?v=3.41.4"></script>
+<script src="terrain.js?v=3.41.4"></script>
+<script src="tiles.js?v=3.41.4"></script>
+<script src="bgfiles.js?v=3.41.4"></script>
+<script src="fonds.js?v=3.41.4"></script>
+<script src="app.js?v=3.41.4"></script>
+<script src="mypos.js?v=3.41.4"></script>
+<script src="showmenu.js?v=3.41.4"></script>
 </body>
 </html>
