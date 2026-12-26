@@ -89,5 +89,6 @@ Avant de modifier un fichier, regarder s'il est dans cette liste. Si oui : le mo
 ## Manière de travailler avec Henri
 - En français, franc et bref ; commentaires d'abord, livrable en dernier. Il dicte : corriger la dictée sans le dire.
 - S'il veut seulement discuter : pas de code.
+- Toute question ou tout arbitrage passe par un questionnaire à boutons (`AskUserQuestion`), jamais en texte libre dans la réponse : choix recommandé en premier, chaque question compréhensible seule.
 - Une valeur arbitraire va dans les réglages de l'appli, pas en dur.
 - Bug vu en passant : le corriger et le dire.
