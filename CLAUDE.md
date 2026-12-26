@@ -3,7 +3,13 @@
 Appli web (PWA, sans serveur ni compilation) de pilotage sous voile (swoop) : couloir à deux portes ou porte unique, point de setup, point de snap, étape de base, virage réglable, cercles de vent, étalonnage sur la carte avec historique des sauts, vents, PDF.
 En ligne : https://henrinls.github.io/setup-psv/ (GitHub Pages, branche main). Auteur et utilisateur : Henri. Textes de l'appli et commentaires en français.
 
-Ce fichier est la mémoire du projet : y ajouter chaque règle donnée par Henri et chaque piège rencontré.
+Ce fichier est la mémoire du projet : y ajouter chaque règle donnée par Henri et chaque piège rencontré. Le dépôt est public : jamais de jeton, de mot de passe ni d'information personnelle ici.
+
+## Début de session
+- Travailler dans le dossier durable d'Henri (un seul par appli), jamais dans une copie temporaire. Ne pas toucher à ses autres fichiers.
+- `git status`, `git pull`, puis lire ce fichier. Modifications non commitées : le dire à Henri avant de continuer.
+- Sur son Mac : l'accès GitHub est dans le trousseau. Push refusé = jeton sans doute expiré : le lui dire, ne jamais lui demander de le coller.
+- `gh` et `node` n'y sont pas installés. Playwright s'installe dans un dossier jetable et utilise son Chrome (`channel='chrome'`) ; il contient un `node` (`playwright/driver/node`).
 
 ## Rôle des fichiers
 | Fichier | Rôle |
@@ -33,7 +39,7 @@ Dans le code : `current` = zone ouverte, `gateA` / `gateB` = portes 1 et 2, `rec
 5. Essai dans un navigateur sans écran (Playwright), format téléphone, service worker bloqué : comparer avant / après et relever les erreurs JS. Pas de banc d'essai dans ce dépôt.
 6. Commit « vX.Y.Z : … », push sur main.
 7. Vérifier la publication : `curl -s "https://api.github.com/repos/henrinls/setup-psv/actions/runs?per_page=1" | grep -E '"(head_sha|status|conclusion)"'`, puis le numéro dans `app.js` en ligne.
-8. Dire à Henri : la version, ce qui a changé, la cause du bug, ce que Claude a choisi lui-même.
+8. Dire à Henri : la version, ce qui a changé, la cause du bug, ce que Claude a choisi lui-même et ce qui n'a pas pu être testé.
 
 ## Fichiers communs aux applis carte (comparés le 26/12/2026)
 Applis : setup-psv, trace-isv, prepo-pa, vecteur-largage (dépôts henrinls/…).
@@ -44,7 +50,7 @@ Applis : setup-psv, trace-isv, prepo-pa, vecteur-largage (dépôts henrinls/…)
 - showmenu.js, bgfiles.js : identiques à prepo-pa et vecteur-largage.
 - geo.js : **propre à setup-psv** (`turnGeom`, virage réglable) ; ne pas l'écraser avec celui d'une autre appli.
 
-Fichier commun modifié : donner à Henri le texte exact à coller dans les sessions des autres applis.
+Avant de modifier un fichier, regarder s'il est dans cette liste. Si oui : le modifier seulement ici, puis donner à Henri le texte exact à coller dans les sessions des autres applis. Ne jamais modifier le dépôt d'une autre appli.
 
 ## Vocabulaire
 - **Point de setup**, **point de snap** (jamais « point de recouvrement »), **étape de base** (jamais « branche d'approche »).
