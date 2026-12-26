@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '3.41.6';
+const VERSION = '3.41.7';
 const APP_ID = 'psv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, 09/12/2026) — BASEMAPS, liste des fonds, superposition, photos géoréférencées, fonds importés (bgfiles.js)
 const TILE_CACHE = 'psv-tiles-v2';
@@ -100,7 +100,7 @@ function headingOf(key) { const h = axisHeading(); return key === 'A' ? h : (h +
 function cardOf(h) { h = ((h % 360) + 360) % 360; if (h >= 315 || h <= 45) return 'N'; if (h >= 135 && h <= 225) return 'S'; return h < 180 ? 'E' : 'O'; }
 /* v3.33.1 (Henri) : nom d'un sens de poser = point cardinal en entier, « · », puis G ou D (ex. « Ouest · G ») */
 const CARD_FULL = { N: 'Nord', E: 'Est', S: 'Sud', O: 'Ouest' };
-const cardFull = h => CARD_FULL[cardOf(h)];
+const cardFull = h => CARD_FULL[cardOf(magOf(h))]; /* v3.41.7 : sur le cap magnétique arrondi, celui affiché à côté (avant : cap vrai, « 046° M (Nord) » possible) */
 const cfgLabel = (h, turn) => `${cardFull(h)} · ${turn}`;
 const cfgOld = s => String(s || '').replace(/^([NESO]) ([GD])$/, (m, c, t) => `${CARD_FULL[c]} · ${t}`); /* anciens noms « O G » de l'historique */
 function cfgName(c) { return cfgLabel(c.heading, c.turn); }
@@ -1605,7 +1605,8 @@ function calEdit(id) {
   if (!G || hd == null) {
     if (!hasGates() || (e.zone && e.zone !== (current.name || ''))) { toast(`Ouvre d'abord la zone « ${e.zone || '?'} » pour modifier ce saut`); return; }
     const keep = current.show; current.show = 'AB'; const cs = configs(); current.show = keep;
-    c = cs.find(x => cfgName(x) === e.cfg || (typeof cfgOld === 'function' && cfgName(x) === cfgOld(e.cfg))) || cs.find(x => x.turn === e.turn) || cs[0];
+    const nm = x => `${CARD_FULL[cardOf(x.heading)]} · ${x.turn}`; /* saut sans porte gardée = d'avant la v3.39.0 : son nom avait été calculé sur le cap vrai */
+    c = cs.find(x => nm(x) === e.cfg || nm(x) === cfgOld(e.cfg)) || cs.find(x => x.turn === e.turn) || cs[0];
     if (!c) { toast('Impossible de retrouver la porte de ce saut'); return; }
     G = G || c.gate; hd = hd != null ? hd : c.heading;
   }

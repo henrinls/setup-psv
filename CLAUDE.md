@@ -27,7 +27,7 @@ Dans le code : `current` = zone ouverte, `gateA` / `gateB` = portes 1 et 2, `rec
 ## Publier une version (ce qui est propre à setup-psv)
 Les étapes sont dans le `CLAUDE.md` du dossier parent. Ici :
 - Numéro : `VERSION` (app.js), `APP_CACHE` (sw.js, `psv-app-v…`) et tous les `?v=` (index.html, 21 lignes). Avec A = ancien et N = nouveau numéro :
-  `A=3.41.6 N=X.Y.Z; perl -pi -e "s/(\?v=|'|psv-app-v)\Q$A\E/\${1}$N/g" index.html sw.js app.js; grep -c "?v=$N" index.html`
+  `A=3.41.7 N=X.Y.Z; perl -pi -e "s/(\?v=|'|psv-app-v)\Q$A\E/\${1}$N/g" index.html sw.js app.js; grep -c "?v=$N" index.html`
 - Pas de banc d'essai dans ce dépôt : essai Playwright, format téléphone, service worker bloqué, en comparant avant / après et en relevant les erreurs JS.
 
 ## Fichiers communs : ce qui est propre à setup-psv
@@ -39,7 +39,7 @@ La liste des fichiers communs aux 4 applis carte et la marche à suivre sont dan
 - Temps : « abattée + rotation » (`t1`), puis « recouvrement, du snap aux portes » (`t2`).
 - Onglets **Manœuvre** et **Zones**. « Couloir à 2 portes » ou « Porte unique » ; portes 1 et 2.
 - Un sens de poser = point cardinal en entier, puis G ou D : « Ouest · G » (`cfgLabel`). Point cardinal toujours en entier à l'écran (`cardFull`, jamais `cardOf`). Jamais A ou B à l'écran.
-- Caps (règle commune) : `hdg`, `magOf`.
+- Caps et points cardinaux (règle commune) : `hdg`, `magOf`, `cardFull`. Exception : `calEdit` compare les sauts d'avant la v3.39.0 sur le cap vrai, comme leur nom d'origine.
 - « Saut » = une ligne de l'historique d'étalonnage.
 
 ## Règles de calcul à ne pas changer
