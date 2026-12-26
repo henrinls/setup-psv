@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '3.41.8';
+const VERSION = '3.41.9';
 const APP_ID = 'psv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, 09/12/2026) — BASEMAPS, liste des fonds, superposition, photos géoréférencées, fonds importés (bgfiles.js)
 const TILE_CACHE = 'psv-tiles-v2';
@@ -200,7 +200,7 @@ function draw() {
     if (!placing && current.gateA) placing = current.single ? 'SD' : 'B'; // il manque la 2e porte, ou la direction de la porte unique
     if (bannerHeld()) { /* consigne d'un autre mode : on n'y touche pas */ }
     else if (placing) placeBanner();
-    else if (current.id) { setBanner('Il manque les portes.', true); bannerBtns([{ t: '▶ Reprendre la mise en place', fn: () => { stopMeasure(); closeSheet(); placing = 'C'; syncPlaceBtn(); placeBanner(); } }]); } /* v3.35.0 : action directe */
+    else if (current.id) { setBanner('Il manque les portes.', true); bannerBtns([{ t: '▶ Reprendre la mise en place', fn: () => { measSusp = null; closeSheet(); placing = 'C'; syncPlaceBtn(); placeBanner(); } }]); } /* v3.35.0 : action directe */
     else setBanner('Pour commencer : ☰ → ＋ Nouvelle zone.', true);
     syncPlaceBtn();
     if (current.gateA) placeGateMarkers();
@@ -485,7 +485,7 @@ function freeRect() {
   // haut : seuls les boutons du haut situés au-dessus de la zone libre comptent (en paysage, Manœuvre/Zones sont
   // au-dessus de la colonne de gauche : la figure peut monter jusqu'au bas des boutons ronds N/AXE/⤢/⌖)
   let t = m;
-  const tops = [...document.querySelectorAll('#top button')].map(rel).filter(q => q.width);
+  const tops = [...document.querySelectorAll('#top button')].map(e => Object.assign(rel(e), { g: !!e.closest('.leftcol') })).filter(q => q.width);
   tops.forEach(q => { if (q.right > l && q.left < r) t = Math.max(t, q.bottom + m); });
   return { l, t, r, b: H - 22, tops };
 }
@@ -494,10 +494,13 @@ function freeRect() {
 // Le cadrage garde celle qui donne la plus grande figure.
 function freeRects() {
   const A = freeRect(), m = 4;
-  let rb = Infinity; A.tops.forEach(q => { if (q.left > A.l && q.top < A.t) rb = Math.min(rb, q.left - m); });
-  let tb = m; A.tops.forEach(q => { if (q.left <= A.l && q.right > A.l) tb = Math.max(tb, q.bottom + m); }); // v3.41.8 : boutons du haut à gauche qui dépassent de la colonne (repris de vecteur-largage v0.32.1)
+  let rb = Infinity; A.tops.forEach(q => { if (!q.g && q.left > A.l && q.top < A.t) rb = Math.min(rb, q.left - m); });
+  let tb = m, lg = A.l; A.tops.forEach(q => { if (q.g && q.right > A.l) { tb = Math.max(tb, q.bottom + m); lg = Math.max(lg, q.right + m); } }); // v3.41.8 : boutons du haut à gauche qui dépassent de la colonne (repris de vecteur-largage v0.32.1)
   const B = { l: A.l, t: tb, r: Math.min(A.r, rb), b: A.b };
-  return B.r - B.l >= 120 && B.t < A.t ? [A, B] : [A];
+  /* v3.41.9 : C = tout en haut, entre les boutons de gauche (leftcol) et ceux de droite. Avant, un bouton de gauche placé après la colonne (↷) passait pour un
+     bouton de droite : B était trop étroite et la bande du haut restait vide, téléphone couché */
+  const C = { l: lg, t: 14, r: B.r, b: A.b }; // 14 px : un drapeau ou un rond entier tient sous le bord de l'écran
+  return [A, B, C].filter(q => q === A || (q.r - q.l >= 120 && q.t < A.t && (q !== C || tb > m)));
 }
 // Étiquettes (degrés, chiffres, hauteurs…) : leur débord en pixels au-delà de la figure est réservé en plus,
 // sinon le cadrage serré les cache sous les boutons (« 180° » devenu « 80° », 20 nov. 2026)
@@ -726,7 +729,7 @@ function showIntoWind() {
   };
   if (Wind && Wind.surface && Wind.surface()) go(); else if (Wind && Wind.ensure) Promise.resolve(Wind.ensure(false)).then(go, () => {});
 }
-function placeBanner() {
+function placeBanner() { measPause();
   if (placing === 'C') { setBanner('Couloir à deux portes ou porte unique ?', true); bannerBtns([{ t: 'Couloir à 2 portes', fn: () => { placing = 'A'; syncPlaceBtn(); placeBanner(); } }, { t: 'Porte unique', fn: () => { placing = 'S'; syncPlaceBtn(); placeBanner(); } }]); return; }
   setBanner(!placing ? null : placing === 'S' ? 'Touche la carte pour placer la porte unique.' : placing === 'SD' ? 'Touche la carte dans la direction du poser (n\'importe quelle distance).' : `Touche la carte pour placer la porte ${placing === 'A' ? 1 : 2}.`, true);
 }
@@ -735,11 +738,11 @@ function placeBanner() {
   if (k !== 'S' && current.single) { // retour au couloir à deux portes : la flèche de cap disparaît
     current.single = false; current.gateB = null; current.show = 'AB'; resetGateMarkers(); persist(); redraw();
   }
-  stopMeasure(); placing = k; syncPlaceBtn(); placeBanner(); closeSheet();
+  measSusp = null; placing = k; syncPlaceBtn(); placeBanner(); closeSheet();
 }));
 // ---------- Mesure : cap et distance entre deux points touchés (dans l'ordre) ----------
 const measLayer = L.layerGroup().addTo(map);
-const meas = { active: false, a: null, b: null, ma: null, mb: null, line: null, halo: null, lbl: null };
+var meas = { active: false, a: null, b: null, ma: null, mb: null, line: null, halo: null, lbl: null };
 function capDeg(a, b) { // cap initial (orthodromie) de a vers b, en degrés
   const r = Math.PI / 180, f1 = a.lat * r, f2 = b.lat * r, dl = (b.lng - a.lng) * r;
   const y = Math.sin(dl) * Math.cos(f2), x = Math.cos(f1) * Math.sin(f2) - Math.sin(f1) * Math.cos(f2) * Math.cos(dl);
@@ -748,6 +751,16 @@ function capDeg(a, b) { // cap initial (orthodromie) de a vers b, en degrés
 function fmtDist(m) { return m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(2).replace('.', ',')} km`; }
 function measBox(t) { const b = $('measureBox'); if (!t) b.classList.add('hidden'); else { b.innerHTML = t; b.classList.remove('hidden'); } }
 var measSusp = null; /* placement mis de côté pendant la mesure 📏 */
+/* v3.41.9 (Henri, 27/12/2026) : poser un point n'efface plus la mesure. Elle se met en pause pendant la pose (ou le calage d'une photo) : ses points restent
+   affichés, la carte et les autres points répondent à la pose, sa consigne inachevée est cachée ; elle reprend ensuite. Seuls 📏 et un changement de zone l'effacent. */
+var measHold = false;
+function measPause(hold) {
+  if (hold !== undefined) measHold = hold;
+  if (!meas || !meas.active) return;
+  const on = !placing && !measHold;
+  map.getContainer().classList.toggle('measuring', on);
+  if (measHold) measBox(null); else if (meas.b) updateMeasure(); else measBox(on ? `Mesure : touche le <b>${meas.a ? '2e' : '1er'} point</b>` : null);
+}
 function stopMeasure() {
   Object.assign(meas, { active: false, a: null, b: null, ma: null, mb: null, line: null, halo: null, lbl: null });
   map.getContainer().classList.remove('measuring');
@@ -764,6 +777,7 @@ $('qMeasure').addEventListener('click', () => {
 const measIcon = L.divIcon({ className: 'measpt', iconSize: [34, 34], iconAnchor: [17, 17], html: '<span></span>' });
 function measMarker(key) {
   const m = L.marker(LL(meas[key]), { draggable: false, icon: measIcon, zIndexOffset: 900 }).addTo(measLayer);
+  m.on('click', ev => { if (!placing && !bannerHeld()) return; L.DomEvent.stopPropagation(ev); map.fire('click', { latlng: L.latLng(meas[key].lat, meas[key].lng) }); }); /* pose en cours : toucher un point de la mesure pose dessus */
   longPressDrag(m, ll => { meas[key] = ll; updateMeasure(); }, () => { const q = snapMeasure(meas[key]); if (q !== meas[key]) { meas[key] = q; m.setLatLng([q.lat, q.lng]); updateMeasure(); } });
   return m;
 }
@@ -1002,7 +1016,7 @@ function zoneReorder(li, handle) {
 function loadZone(id) {
   const z = zones.find(x => x.id === id); if (!z) return;
   current = upgrade(clone(z)); applyProfile(current);
-  resetGateMarkers(); placing = null; setBanner(null);
+  resetGateMarkers(); placing = null; setBanner(null); measSusp = null; stopMeasure(); /* v3.41.9 : la mesure restait à l'ancien endroit, comme la pose mise de côté */
   map.setBearing(current.bearing || 0);
   map.setView([current.center.lat, current.center.lng], Math.max(current.zoom || 17, 15));
   closeSheet(); fillInputs(); redraw(); if (hasGates()) fitFigure(); persist();
@@ -1026,7 +1040,7 @@ async function startNewZone(center, zoom) {
   current = newZone(center); applyProfile(current); current.zoom = zoom || 17;
   current.name = n; current.id = 'z' + Date.now(); current.updated = Date.now();
   zones.push(clone(current)); store.set('psv.zones', zones);
-  resetGateMarkers(); stopMeasure();
+  resetGateMarkers(); measSusp = null; stopMeasure();
   map.setView([center.lat, center.lng], current.zoom);
   placing = 'C'; fillInputs(); persist(); redraw(); closeSheet(); /* v3.35.0 : choix couloir / porte unique dans le bandeau */
   toast(`« ${n} » créée`);
@@ -1531,7 +1545,7 @@ Undo.init({ toast, ignore: [], state: () => ({ key: current.id || '', obj: curre
   restore: o => {
     current = upgrade(Object.assign(o, { center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing() }));
     if (current.params) { PROFILE_KEYS.forEach(k => { if (k in current.params) profile[k] = current.params[k]; }); store.set('psv.profile', profile); zones.forEach(applyProfile); }
-    resetGateMarkers(); placing = null; setBanner(null); fillInputs(); /* Henri : ni onglet, ni fenêtre, ni zoom ne changent */ redraw(); persist();
+    resetGateMarkers(); placing = null; setBanner(null); measPause(); fillInputs(); /* Henri : ni onglet, ni fenêtre, ni zoom ne changent */ redraw(); persist();
   } });
 
 /* ---------- v3.31.0 (Henri) : étalonner la manœuvre sur la carte (calib.js, commun avec prepo-PA) ----------
