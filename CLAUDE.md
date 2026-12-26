@@ -59,3 +59,4 @@ Les pièges et règles communs aux applis carte sont dans le `CLAUDE.md` du doss
 - **Rechargement après mise à jour** (règle commune) : `busyNow()`, `BUSY_WINS`, étalonnage compris (v3.41.5).
 - **Calque retiré puis remis** (règle commune) : `corrHit.attachedEl === line._path`.
 - sw.js a déjà été vidé par erreur (hors-ligne cassé jusqu'à la v3.2.2) : le relire avant de publier.
+- Aides du déport latéral et de l'étape de base (index.html) : le côté et la direction dépendent de l'angle du virage. Jamais « du côté du virage » sans dire à quel angle : faux à 270° (corrigé en v3.41.4).
