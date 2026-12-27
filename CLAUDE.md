@@ -18,7 +18,7 @@ Ajouter ici chaque règle propre à l'appli donnée par Henri et chaque piège r
 | fonds.js, bgfiles.js, terrain.js, tiles.js | fonds de carte et photos géoréférencées ; import GeoTIFF / MBTiles ; projections ; découpage en tuiles |
 | lpmove.js | menu « Déplacer » après un appui long, et place des bandeaux jaunes |
 | mypos.js | point bleu, « Ma position » |
-| undo.js, showmenu.js, pdfview.js, clubs.js | ↶ ↷ ; menu « Affichage » ; aperçu PDF ; liste des centres |
+| undo.js, showmenu.js, pdfview.js, clubs.js | ↶ ↷ ; menu « Affichage », avec les fonds de carte (`#bgBox`, rangé dans `#bgHold`) ; aperçu PDF ; liste des centres |
 | sw.js | service worker : cache de l'appli (`APP_CACHE`) et des tuiles (`TILE_CACHE`) |
 | vendor/ | Leaflet, leaflet-rotate, jsPDF, pdf.js |
 
@@ -27,7 +27,7 @@ Dans le code : `current` = zone ouverte, `gateA` / `gateB` = portes 1 et 2, `rec
 ## Publier une version (ce qui est propre à setup-psv)
 Les étapes sont dans le `CLAUDE.md` du dossier parent. Ici :
 - Numéro : `VERSION` (app.js), `APP_CACHE` (sw.js, `psv-app-v…`) et tous les `?v=` (index.html, 21 lignes). Avec A = ancien et N = nouveau numéro :
-  `A=3.41.9 N=X.Y.Z; perl -pi -e "s/(\?v=|'|psv-app-v)\Q$A\E/\${1}$N/g" index.html sw.js app.js; grep -c "?v=$N" index.html`
+  `A=3.42.0 N=X.Y.Z; perl -pi -e "s/(\?v=|'|psv-app-v)\Q$A\E/\${1}$N/g" index.html sw.js app.js; grep -c "?v=$N" index.html`
 - Pas de banc d'essai dans ce dépôt : essai Playwright, format téléphone, service worker bloqué, en comparant avant / après et en relevant les erreurs JS.
 
 ## Fichiers communs : ce qui est propre à setup-psv
