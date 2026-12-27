@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '3.43.0';
+const VERSION = '3.43.1';
 const APP_ID = 'psv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, 09/12/2026) — BASEMAPS, liste des fonds, superposition, photos géoréférencées, fonds importés (bgfiles.js)
 const TILE_CACHE = 'psv-tiles-v2';
@@ -1371,7 +1371,12 @@ async function renderPdfCanvas() {
 
   // ---- Échelle graphique (sur la photo, juste au-dessus du bandeau) ----
   const by = H - band;
-  const tx = (s2, x, y, c, size, bold, align) => { g.save(); g.font = `${bold ? 700 : 500} ${(size || fs) * u}px -apple-system, Helvetica, Arial, sans-serif`; g.fillStyle = c || '#eee'; g.textBaseline = 'middle'; g.textAlign = align || 'left'; g.fillText(s2, x, y); g.restore(); };
+  /* max : largeur permise. Texte trop long (nom de zone surtout) : réduit jusqu'à 70 %, puis coupé par « … » ; avant, il passait par-dessus la colonne de droite */
+  const tx = (s2, x, y, c, size, bold, align, max) => {
+    const font = k => { g.font = `${bold ? 700 : 500} ${(size || fs) * k * u}px -apple-system, Helvetica, Arial, sans-serif`; };
+    g.save(); font(1);
+    if (max && g.measureText(s2).width > max) { font(Math.max(0.7, max / g.measureText(s2).width * 0.995)); if (g.measureText(s2).width > max) { let t = [...s2]; while (t.length > 1 && g.measureText(t.join('').trimEnd() + '…').width > max) t.pop(); s2 = t.join('').trimEnd() + '…'; } }
+    g.fillStyle = c || '#eee'; g.textBaseline = 'middle'; g.textAlign = align || 'left'; g.fillText(s2, x, y); g.restore(); };
   const mppC = 1 / pxPerM(current.gateA);
   const target = W * 0.18 * mppC, nice = [5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].reduce((a, b) => (b <= target ? b : a), 5);
   const barW = nice / mppC, sx = 30 * u, sy = by - 28 * u;
@@ -1382,18 +1387,18 @@ async function renderPdfCanvas() {
   // ---- Bandeau d'informations ----
   g.save(); g.fillStyle = 'rgba(12,12,12,.82)'; g.fillRect(0, by, W, band); g.restore();
   const p = current.params, t = (+p.t1 || 0) + (+p.t2 || 0), r0 = Math.round;
-  const col1 = 30 * u, col2 = W * 0.52, l0 = by + lh * 1.1;
-  tx(`${current.name}`, col1, l0, '#fff', fs * 1.3, true);
-  tx(`${new Date().toLocaleDateString('fr-FR')} · ${current.single ? 'porte unique' : `couloir ${r0(corridorLength())} m`}`, col1, l0 + lh * 1.2, '#bbb');
+  const col1 = 30 * u, col2 = W * 0.52, cw1 = col2 - col1 - 14 * u, cw2 = W - col2 - 16 * u, l0 = by + lh * 1.1;
+  tx(`${current.name}`, col1, l0, '#fff', fs * 1.3, true, null, cw1);
+  tx(`${new Date().toLocaleDateString('fr-FR')} · ${current.single ? 'porte unique' : `couloir ${r0(corridorLength())} m`}`, col1, l0 + lh * 1.2, '#bbb', fs, false, null, cw1);
   let ly = l0 + lh * 2.4;
-  cfs.forEach(c => { tx(`${cfgName(c)} : poser au ${hdg(c.heading)}, virage à ${c.turn === 'G' ? 'gauche' : 'droite'}`, col1, ly, c.colors.setup, fs, true); ly += lh; });
+  cfs.forEach(c => { tx(`${cfgName(c)} : poser au ${hdg(c.heading)}, virage à ${c.turn === 'G' ? 'gauche' : 'droite'}`, col1, ly, c.colors.setup, fs, true, null, cw1); ly += lh; });
   [
     `Virage ${p.turnDeg != null ? p.turnDeg : 450}° · abattée + rotation ${p.t1} s · recouvrement ${p.t2} s`,
     `Setup : ${p.setupBack} m arrière · ${p.setupSide} m latéral` + (p.setupHeight != null && p.setupHeight !== '' ? ` · hauteur ${p.setupHeight} m` : ''),
     `Point de snap : ${p.recBack} m arrière`,
     `Étape de base : ${p.legTime} s à ${p.legSpeed} m/s = ${p.legLen} m` + (p.legHeight != null && p.legHeight !== '' ? ` · entrée à ${p.legHeight} m` : ''),
     `Cercles ${p.vref} m/s : setup ${r0(p.vref * t)} m · snap ${r0(p.vref * p.t2)} m`
-  ].forEach((s2, i) => tx(s2, col2, l0 + i * lh, '#eee'));
+  ].forEach((s2, i) => tx(s2, col2, l0 + i * lh, '#eee', fs, false, null, cw2));
   tx(`${bgCredit()} · Setup PSV v${VERSION}`, W - 20 * u, H - 10 * u, '#888', 8, false, 'right');
 
   return { canvas: cv, landscape, fails };
