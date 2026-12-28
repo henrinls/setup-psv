@@ -1,6 +1,7 @@
 'use strict';
 // Filet de sécurité : toute erreur s'affiche au lieu de laisser une carte vide
 window.addEventListener('error', e => {
+  if (/^Script error\.?$/.test(e.message || '') && !e.filename) return; /* 28/12/2026 : erreur d'un script qui n'est pas à nous (feuille « Partager » de Safari) */
   const t = document.getElementById('toast');
   if (t) { t.textContent = 'Erreur : ' + (e.message || 'inconnue') + ' — ferme et rouvre l\'appli'; t.classList.remove('hidden'); }
 });
@@ -10,7 +11,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '3.43.3';
+const VERSION = '3.43.4';
 const APP_ID = 'psv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, 09/12/2026) — BASEMAPS, liste des fonds, superposition, photos géoréférencées, fonds importés (bgfiles.js)
 const TILE_CACHE = 'psv-tiles-v2';
