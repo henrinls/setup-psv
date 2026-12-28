@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '3.43.1';
+const VERSION = '3.43.2';
 const APP_ID = 'psv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, 09/12/2026) — BASEMAPS, liste des fonds, superposition, photos géoréférencées, fonds importés (bgfiles.js)
 const TILE_CACHE = 'psv-tiles-v2';
@@ -191,16 +191,17 @@ function arrowAt(from, to, frac, size) {
    Le redessin (zoom compris) n'efface ou ne remplace que les consignes de l'appli elle-même (bannerOwn), jamais celles de ces modes. */
 var bannerOwn = false;
 function bannerHeld() { return (typeof WindPick !== 'undefined' && WindPick.isActive()) || (!bannerOwn && !$('banner').classList.contains('hidden')); }
+var placeOff = false; /* 28/12/2026 : pose fermée par ✕ après la 1re porte : elle ne se rouvre plus toute seule (avant : ✕ et 📏 sans effet) */
 function draw() {
   fig.clearLayers(); grads.clearLayers();
   if ((typeof Photo !== 'undefined')) Photo.sync();
   updateLegend(); updateAxisInfo(); syncQuick();
   try { drawCalCloud(); } catch (e) {} /* v3.32.0 */
   if (!hasGates()) {
-    if (!placing && current.gateA) placing = current.single ? 'SD' : 'B'; // il manque la 2e porte, ou la direction de la porte unique
+    if (!placing && current.gateA && !placeOff && !meas.active && !measSusp) placing = current.single ? 'SD' : 'B'; // il manque la 2e porte, ou la direction de la porte unique
     if (bannerHeld()) { /* consigne d'un autre mode : on n'y touche pas */ }
     else if (placing) placeBanner();
-    else if (current.id) { setBanner('Il manque les portes.', true); bannerBtns([{ t: '▶ Reprendre la mise en place', fn: () => { measSusp = null; closeSheet(); placing = 'C'; syncPlaceBtn(); placeBanner(); } }]); } /* v3.35.0 : action directe */
+    else if (current.id) { setBanner('Il manque les portes.', true); bannerBtns([{ t: '▶ Reprendre la mise en place', fn: () => { measSusp = null; closeSheet(); placeOff = false; placing = current.gateA ? (current.single ? 'SD' : 'B') : 'C'; syncPlaceBtn(); placeBanner(); } }]); } /* v3.35.0 : action directe */
     else setBanner('Pour commencer : ☰ → ＋ Nouvelle zone.', true);
     syncPlaceBtn();
     if (current.gateA) placeGateMarkers();
@@ -359,6 +360,8 @@ function arrowIcon() {
    chapitre Portes calé sous les onglets avec les champs Cap et Longueur du couloir visibles (Cap seul pour une porte unique).
    La fenêtre réduite est rallongée juste ce qu'il faut pour les deux champs (style.height, remis à zéro par setSheetSize).
    Rien pendant une pose, une mesure, un étalonnage ou un « Déplacer » (le toucher reste à la carte). */
+/* 28/12/2026 : porte ou couloir touchés pendant une pose ou le choix du point des vents : l'appui vaut pour la carte (avant : perdu). Rien si on complète un couloir : la 2e porte tomberait sur la 1re. */
+function gatesPass(ev) { if (!(typeof WindPick !== 'undefined' && WindPick.isActive()) && (!placing || placing === 'B' || placing === 'SD')) return false; L.DomEvent.stop(ev); map.fire('click', { latlng: ev.latlng }); return true; }
 function gatesTapBusy() { return !!(placing || meas.active || (typeof Calib !== 'undefined' && Calib.isActive()) || (typeof LPMove !== 'undefined' && LPMove.active)); }
 function openGatesSheet() {
   if (Date.now() < suppressClickUntil) return; // fin d'un appui long
@@ -379,7 +382,7 @@ function makeArrowMarker() {
     const v = Geo.toLocal(current.gateA, ll); if (Math.hypot(v.x, v.y) < 3) return;
     current.gateB = singleTip(current.gateA, Geo.bearingOf(v)); drawLight();
   }, () => { persist(); redraw(); });
-  m.on('click', ev => { if (typeof Calib !== 'undefined' && Calib.isActive()) { L.DomEvent.stop(ev); Calib.onMapClick(ev); return; } /* v3.38.0 : toucher une porte pendant l'étalonnage = poser le point là */ if (gatesTapBusy()) return; L.DomEvent.stop(ev); openGatesSheet(); });
+  m.on('click', ev => { if (typeof Calib !== 'undefined' && Calib.isActive()) { L.DomEvent.stop(ev); Calib.onMapClick(ev); return; } /* v3.38.0 : toucher une porte pendant l'étalonnage = poser le point là */ if (gatesPass(ev) || gatesTapBusy()) return; L.DomEvent.stop(ev); openGatesSheet(); });
   return m;
 }
 // Appui long sur une porte : on ne déplace QUE cette porte (le cap et la longueur du couloir suivent).
@@ -395,7 +398,7 @@ function makeGateMarker(key) {
     drawLight();
   }, () => { vec = null; persist(); redraw(); },
   () => { vec = current.single && hasGates() ? Geo.toLocal(current.gateA, current.gateB) : null; });
-  m.on('click', ev => { if (typeof Calib !== 'undefined' && Calib.isActive()) { L.DomEvent.stop(ev); Calib.onMapClick(ev); return; } /* v3.38.0 : toucher une porte pendant l'étalonnage = poser le point là */ if (gatesTapBusy()) return; L.DomEvent.stop(ev); openGatesSheet(); });
+  m.on('click', ev => { if (typeof Calib !== 'undefined' && Calib.isActive()) { L.DomEvent.stop(ev); Calib.onMapClick(ev); return; } /* v3.38.0 : toucher une porte pendant l'étalonnage = poser le point là */ if (gatesPass(ev) || gatesTapBusy()) return; L.DomEvent.stop(ev); openGatesSheet(); });
   return m;
 }
 // Appui long sur le trait blanc du couloir : on déplace tout le couloir (portes comprises), cap et longueur conservés.
@@ -406,7 +409,7 @@ function corridorHit() {
   const handle = { line, _lpDragging: false, getElement: () => line._path, setLatLng: () => {} };
   let ref = null, a0 = null, b0 = null;
   corrHit = { line, handle, attachedEl: null };
-  line.on('click', ev => { if (gatesTapBusy()) return; L.DomEvent.stop(ev); openGatesSheet(); });
+  line.on('click', ev => { if (typeof WindPick !== 'undefined' && WindPick.isActive()) return; /* l'appui passe à la carte tout seul */ if (gatesTapBusy()) return; L.DomEvent.stop(ev); openGatesSheet(); });
   // Leaflet recrée l'élément <path> à chaque retour de la ligne sur la carte (nouvelle zone, autre zone, porte replacée) :
   // on rebranche l'appui long sur le NOUVEL élément, sinon le milieu du couloir ne répond plus.
   corrHit.attach = () => {
@@ -596,7 +599,7 @@ function addPlaceCancel() {
   c.onclick = e => { e.stopPropagation(); cancelPlacing(); toast('Placement annulé'); };
   b.classList.add('hasx'); b.append(c);
 }
-function cancelPlacing() { placing = null; placeBanner(); syncPlaceBtn(); redraw(); }
+function cancelPlacing() { placeOff = true; placing = null; placeBanner(); syncPlaceBtn(); redraw(); }
 let toastT;
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.remove('hidden'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.add('hidden'), 2800); }
 
@@ -685,7 +688,7 @@ function setCorridor(headingDeg, lengthM) {
   persist(); redraw();
 }
 document.querySelectorAll('[data-rot]').forEach(b => b.addEventListener('click', () => {
-  if (hasGates()) setCorridor(Math.round(axisHeading()) + +b.dataset.rot, corridorLength());
+  if (hasGates()) setCorridor(Math.round(axisHeading() - declHere()) + +b.dataset.rot + declHere(), corridorLength()); /* 28/12/2026 : arrondi sur le cap affiché (magnétique), sinon « +1 » ne changeait rien une fois sur deux */
 }));
 document.querySelectorAll('[data-len]').forEach(b => b.addEventListener('click', () => {
   if (hasGates()) setCorridor(axisHeading(), Math.round(corridorLength()) + +b.dataset.len);
@@ -980,7 +983,7 @@ function renderZones() {
       if (!(await ask(`Supprimer « ${z.name} » ?`))) return;
       zones = zones.filter(x => x.id !== z.id); store.set('psv.zones', zones); Fonds.dropZone(z); /* photos géoréférencées et fonds importés de la zone */
       if (current.id === z.id) { // la zone affichée disparaît : carte vide, au même endroit
-        current = newZone(map.getCenter()); applyProfile(current); current.zoom = map.getZoom();
+        leaveModes(); measSusp = null; stopMeasure(); current = newZone(map.getCenter()); applyProfile(current); current.zoom = map.getZoom();
         resetGateMarkers(); placing = null; persist(); fillInputs(); redraw();
       }
       renderZones();
@@ -1020,8 +1023,11 @@ function zoneReorder(li, handle) {
   };
   handle.addEventListener('pointerup', end); handle.addEventListener('pointercancel', end);
 }
+/* 28/12/2026 : changer de zone ferme l'étalonnage et le choix du point des vents, faits pour la zone d'avant */
+function leaveModes() { if (typeof Calib !== 'undefined' && Calib.isActive()) Calib.cancel(); if (typeof WindPick !== 'undefined') WindPick.reset(); }
 function loadZone(id) {
   const z = zones.find(x => x.id === id); if (!z) return;
+  leaveModes(); placeOff = false;
   current = upgrade(clone(z)); applyProfile(current);
   resetGateMarkers(); placing = null; setBanner(null); measSusp = null; stopMeasure(); /* v3.41.9 : la mesure restait à l'ancien endroit, comme la pose mise de côté */
   map.setBearing(current.bearing || 0);
@@ -1044,7 +1050,7 @@ async function askZoneName(msg) {
 async function startNewZone(center, zoom) {
   $('nzDlg').classList.add('hidden');
   const n = await ask('Nom de la nouvelle zone (ex. Bouloc) :', ''); if (!n) return;
-  current = newZone(center); applyProfile(current); current.zoom = zoom || 17;
+  leaveModes(); placeOff = false; current = newZone(center); applyProfile(current); current.zoom = zoom || 17;
   current.name = n; current.id = 'z' + Date.now(); current.updated = Date.now();
   zones.push(clone(current)); store.set('psv.zones', zones);
   resetGateMarkers(); measSusp = null; stopMeasure();
@@ -1059,24 +1065,29 @@ $('nzHere').addEventListener('click', () => {
   if (!navigator.geolocation) return toast('Géolocalisation indisponible');
   $('nzHere').textContent = '📍 Recherche de ta position…';
   navigator.geolocation.getCurrentPosition(pos => {
-    $('nzHere').textContent = '📍 Ma position';
+    $('nzHere').textContent = '📍 Ma position'; if ($('nzDlg').classList.contains('hidden')) return; /* 28/12/2026 : fenêtre fermée entre-temps */
     startNewZone({ lat: pos.coords.latitude, lng: pos.coords.longitude }, 17);
   }, () => { $('nzHere').textContent = '📍 Ma position'; toast('Position refusée ou indisponible'); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
 });
 
 // ---------- Recherche ----------
-function parseCoords(s) {
-  const d = s.replace(/,/g, ' ').trim().split(/\s+/);
-  if (d.length === 2 && d.every(x => /^-?\d+(\.\d+)?$/.test(x))) {
-    const lat = +d[0], lng = +d[1]; if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) return { lat, lng };
-  }
-  const m = s.match(/(\d+)[°\s]+(\d+)['’\s]+([\d.]+)?["”\s]*([NS])[\s,]+(\d+)[°\s]+(\d+)['’\s]+([\d.]+)?["”\s]*([EWO])/i);
-  if (m) {
-    const lat = (+m[1] + m[2] / 60 + (+m[3] || 0) / 3600) * (/s/i.test(m[4]) ? -1 : 1);
-    const lng = (+m[5] + m[6] / 60 + (+m[7] || 0) / 3600) * (/[wo]/i.test(m[8]) ? -1 : 1);
-    return { lat, lng };
-  }
-  return null;
+/* 28/12/2026, même fonction dans les quatre applis carte : degrés décimaux, minutes décimales, secondes (", '' ou sans signe), MGRS si la
+   bibliothèque est là. Une partie du texte pas comprise → null, jamais une position devinée (avant : secondes ignorées, 950 m d'écart). */
+function parseCoords(s0) {
+  let s = String(s0 || '').trim(); if (!s) return null;
+  const ok = (lat, lng) => (isFinite(lat) && isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) ? { lat, lng } : null;
+  const d = s.replace(/[,;]/g, ' ').trim().split(/\s+/);
+  if (d.length === 2 && d.every(x => /^-?\d+(\.\d+)?$/.test(x))) return ok(+d[0], +d[1]);
+  const mg = s.replace(/\s+/g, '').toUpperCase();
+  if (typeof mgrs !== 'undefined' && /^\d{1,2}[C-HJ-NP-X][A-HJ-NP-Z]{2}(\d\d){1,5}$/.test(mg)) { try { const q = mgrs.toPoint(mg); return ok(q[1], q[0]); } catch (e) { return null; } }
+  s = s.replace(/(\d),(\d)/g, '$1.$2').toUpperCase().replace(/W/g, 'O').replace(/''|’’|′′/g, '"');
+  const read = (num, val) => { const pre = /^[NSEO]/.test(s), re = new RegExp(pre ? '([NSEO])\\s*' + num : num + '\\s*([NSEO])', 'g'), parts = []; let bad = false;
+    const rest = s.replace(re, (...a) => { const g = a.slice(1, -2), h = pre ? g.shift() : g.pop(), v = val(g); if (v == null) bad = true; parts.push({ h, v }); return ' '; });
+    if (bad || parts.length !== 2 || /[^\s,;/-]/.test(rest)) return null;
+    const la = parts.find(q => /[NS]/.test(q.h)), lo = parts.find(q => /[EO]/.test(q.h));
+    return la && lo ? ok(la.v * (la.h === 'S' ? -1 : 1), lo.v * (lo.h === 'O' ? -1 : 1)) : null; };
+  return read('(\\d{1,3}(?:\\.\\d+)?)\\s*°?', g => +g[0])
+    || read("(\\d{1,3})\\s*[°\\s]\\s*(\\d{1,2}(?:\\.\\d+)?)\\s*['’′]?\\s*(?:(\\d{1,2}(?:\\.\\d+)?)\\s*[\"”″]?)?", g => (+g[1] < 60 && +(g[2] || 0) < 60 ? +g[0] + g[1] / 60 + (g[2] || 0) / 3600 : null));
 }
 async function doSearch() {
   const q = $('searchInput').value.trim(); if (!q) return;
@@ -1231,6 +1242,8 @@ function pdfUpBearing() {
   return c ? c.geo.legHeading : 0;
 }
 
+/* 28/12/2026 : le fond se charge en plusieurs secondes ; si la zone change pendant ce temps, le PDF mélangeait les deux */
+function pdfSig() { return JSON.stringify(current, (q, v) => (['center', 'zoom', 'bearing', 'updated', 'vector', 'offline', 'elevAuto'].includes(q) ? undefined : v)); }
 async function renderPdfCanvas() {
   const pts = figurePoints();
   const CRS = L.CRS.EPSG3857;
@@ -1410,7 +1423,7 @@ $('btnPdf').addEventListener('click', async () => {
   const b = $('btnPdf'); b.disabled = true; const old = b.textContent; b.textContent = 'Préparation du PDF…';
   try {
     await loadJsPdf();
-    const { canvas, landscape, fails } = await renderPdfCanvas();
+    const sig0 = pdfSig(), { canvas, landscape, fails } = await renderPdfCanvas(); if (pdfSig() !== sig0) { toast('Zone ou réglage changé pendant la préparation : PDF abandonné, relance-le'); return; }
     const doc = new window.jspdf.jsPDF({ orientation: landscape ? 'landscape' : 'portrait', unit: 'mm', format: 'a4' });
     const wmm = landscape ? 297 : 210, hmm = landscape ? 210 : 297;
     doc.addImage(canvas.toDataURL('image/jpeg', 0.88), 'JPEG', 0, 0, wmm, hmm);
@@ -1466,13 +1479,16 @@ $('btnImportZones').addEventListener('click', () => { $('importZonesFile').value
 $('btnImportProf').addEventListener('click', () => { $('importProfFile').value = ''; $('importProfFile').click(); });
 // Importer des zones : toujours une fusion, jamais d'écrasement. Une zone déjà présente (même zone) reste telle quelle.
 // Les zones importées prennent TA manœuvre. Pour repartir d'un fichier, effacer d'abord les zones puis importer.
+const APP_NAMES = { 'trace-isv': 'trace ISV', 'setup-psv': 'Setup PSV', 'prepo-pa': 'prépo PA', 'vecteur-largage': 'vecteur de largage' };
+function otherApp(d) { if (!d.app || d.app === 'setup-psv') return false; toast(`Ce fichier vient d'une autre appli (${APP_NAMES[d.app] || d.app}) : rien n'est importé`); return true; } /* 28/12/2026 : ses zones entraient vides, puis disparaissaient */
 $('importZonesFile').addEventListener('change', async e => {
-  const d = await readJsonFile(e.target); if (!d) return;
+  const d = await readJsonFile(e.target); if (!d || otherApp(d)) return;
   if (!Array.isArray(d.zones)) { toast(d.profile ? 'Ce fichier contient une manœuvre : importe-le depuis l\'onglet Manœuvre' : 'Fichier illisible'); return; }
   let added = 0, kept = 0;
-  d.zones.map(upgrade).forEach(z => {
+  d.zones.filter(z => z && typeof z === 'object' && z.center).map(upgrade).forEach(z => {
     if (!z.id) z.id = 'z' + Date.now() + Math.random().toString(36).slice(2, 6);
     if (zones.some(x => x.id === z.id)) { kept++; return; }
+    z.offline = null; if ((z.photos || []).length || (z.files || []).length) { z.photos = []; z.files = []; z.bg = null; } /* 28/12/2026 : images hors-ligne, photos calées et fonds importés ne sont pas dans le fichier */
     applyProfile(z); zones.push(z); added++;
   });
   store.set('psv.zones', zones); renderZones(); redraw();
@@ -1480,7 +1496,7 @@ $('importZonesFile').addEventListener('change', async e => {
 });
 // Importer une manœuvre : remplace ta manœuvre (on n'en a qu'une) ; les zones ne bougent pas.
 $('importProfFile').addEventListener('change', async e => {
-  const d = await readJsonFile(e.target); if (!d) return;
+  const d = await readJsonFile(e.target); if (!d || otherApp(d)) return;
   if ((!d.profile || typeof d.profile !== 'object') && Array.isArray(d.calibHist)) { /* v3.32.1 : fichier d'historique d'étalonnage seul (ex. sauts d'exemple) : fusionné, la manœuvre ne change pas */
     const have = new Set(calHist.map(e => e.id)); let n = 0; d.calibHist.forEach(e => { if (e && e.id && !have.has(e.id)) { calHist.push(e); n++; } });
     calHist.sort((a, b) => b.t - a.t); saveHist(); renderHist(); redraw(); toast(`${n} saut${n > 1 ? 's' : ''} d'étalonnage importé${n > 1 ? 's' : ''}${fromWho(d)} (ta manœuvre ne change pas)`); return; }
@@ -1565,7 +1581,7 @@ Undo.init({ toast, mode: undoMode, hold: () => ['dialog', 'nzDlg', 'calChoose'].
     const off = current.offline;
     current = upgrade(Object.assign(o, { center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing() })); if (off === undefined) delete current.offline; else current.offline = off;
     if (current.params) { PROFILE_KEYS.forEach(k => { if (k in current.params) profile[k] = current.params[k]; }); store.set('psv.profile', profile); zones.forEach(applyProfile); }
-    resetGateMarkers(); undoModeSet(m); setBanner(null); placeBanner(); fillInputs(); if (window.BGF) BGF.render(); /* Henri : ni onglet, ni fenêtre, ni zoom ne changent */ redraw(); persist();
+    resetGateMarkers(); undoModeSet(m); setBanner(null); placeBanner(); fillInputs(); if (window.BGF) BGF.render(); /* Henri : ni onglet, ni fenêtre, ni zoom ne changent */ redraw(); persist(); renderZones(); /* après persist, qui met la liste à jour */
   } });
 
 /* ---------- v3.31.0 (Henri) : étalonner la manœuvre sur la carte (calib.js, commun avec prepo-PA) ----------
